@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hogwarts Explorer & Quiz — Mundo Bruxo</title>
+    
+    <!-- Tailwind CSS via CDN para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Fontes do Google Fonts: Inter para leitura e Cinzel para títulos mágicos -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Phosphor Icons para ícones temáticos -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Configuração personalizada de paleta mágica no Tailwind -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        magic: ['Cinzel', 'serif'],
+                    },
+                    colors: {
+                        hogwarts: {
+                            950: '#0a0c12', // Azul-meia-noite profundo (fundo principal)
+                            900: '#121622', // Grafite azulado (cards)
+                            800: '#1f2638', // Bordas e elementos interativos
+                        },
+                        gold: {
+                            antique: '#d4af37', // Dourado envelhecido
+                            light: '#f3d576',   // Brilho dourado
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos customizados para brilho dourado e animações suaves */
+        body {
+            background-color: #0a0c12;
+            color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        .magic-shadow {
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.2);
+        }
+
+        .magic-shadow-hover:hover {
+            box-shadow: 0 0 25px rgba(212, 175, 55, 0.35);
+            border-color: #d4af37;
+        }
+
+        /* Animação suave de abertura para o modal */
+        @keyframes fadeInScale {
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .animate-modal {
+            animation: fadeInScale 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-gold-antique selection:text-hogwarts-950">
+
+    <!-- ================= CABEÇALHO & NAVEGAÇÃO ================= -->
+    <header class="sticky top-0 z-40 bg-hogwarts-950/90 backdrop-blur-md border-b border-hogwarts-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            
+            <!-- Logo / Título -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-gold-antique to-amber-200 flex items-center justify-center magic-shadow">
+                    <i class="ph-fill ph-sparkle text-hogwarts-950 text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-magic text-xl sm:text-2xl font-extrabold tracking-wider bg-gradient-to-r from-gold-antique via-gold-light to-amber-400 bg-clip-text text-transparent">
+                        HOGWARTS ARCHIVES
+                    </h1>
+                    <p class="text-xs text-slate-400">HP-API Mundo Bruxo Explorer</p>
+                </div>
+            </div>
+
+            <!-- Botões de Alternância de Abas (Tabs) -->
+            <nav class="flex bg-hogwarts-900 p-1.5 rounded-xl border border-hogwarts-800 w-full sm:w-auto">
+                <button 
+                    id="tab-explorer-btn" 
+                    onclick="switchTab('explorer')"
+                    class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-gold-antique text-hogwarts-950 shadow-md">
+                    <i class="ph-bold ph-book-open-text"></i>
+                    <span>Explorador de Hogwarts</span>
+                </button>
+                <button 
+                    id="tab-quiz-btn" 
+                    onclick="switchTab('quiz')"
+                    class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-300 hover:text-white">
+                    <i class="ph-bold ph-magic-wand"></i>
+                    <span>Quiz Bruxo</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ================= CONTEÚDO PRINCIPAL ================= -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- ======================================================= -->
+        <!-- ABA 1: EXPLORADOR DE HOGWARTS                           -->
+        <!-- ======================================================= -->
+        <section id="section-explorer" class="space-y-6">
+            
+            <!-- Painel de Filtros e Busca -->
+            <div class="bg-hogwarts-900 border border-hogwarts-800 rounded-2xl p-4 sm:p-6 shadow-xl">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    
+                    <!-- Campo de Busca por Nome do Personagem ou Ator -->
+                    <div class="md:col-span-6 relative">
+                        <label for="search-input" class="block text-xs font-medium text-slate-400 mb-1.5">Buscar Personagem ou Ator/Atriz</label>
+                        <div class="relative">
+                            <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                            <input 
+                                type="text" 
+                                id="search-input" 
+                                placeholder="Ex: Harry Potter, Snape, Daniel Radcliffe..." 
+                                class="w-full bg-hogwarts-950 border border-hogwarts-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold-antique transition-colors"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- Filtro por Casa de Hogwarts -->
+                    <div class="md:col-span-3">
+                        <label for="house-filter" class="block text-xs font-medium text-slate-400 mb-1.5">Casa de Hogwarts</label>
+                        <select 
+                            id="house-filter" 
+                            class="w-full bg-hogwarts-950 border border-hogwarts-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-antique transition-colors cursor-pointer">
+                            <option value="">Todas as Casas</option>
+                            <option value="Gryffindor">🦁 Grifinória (Gryffindor)</option>
+                            <option value="Slytherin">🐍 Sonserina (Slytherin)</option>
+                            <option value="Ravenclaw">🦅 Corvinal (Ravenclaw)</option>
+                            <option value="Hufflepuff">🦡 Lufa-Lufa (Hufflepuff)</option>
+                            <option value="none">✨ Sem Casa / Desconhecida</option>
+                        </select>
+                    </div>
+
+                    <!-- Filtro por Papel/Categoria -->
+                    <div class="md:col-span-3">
+                        <label for="role-filter" class="block text-xs font-medium text-slate-400 mb-1.5">Vínculo com Hogwarts</label>
+                        <select 
+                            id="role-filter" 
+                            class="w-full bg-hogwarts-950 border border-hogwarts-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-gold-antique transition-colors cursor-pointer">
+                            <option value="">Todos os Bruxos/Criaturas</option>
+                            <option value="student">🎓 Estudantes de Hogwarts</option>
+                            <option value="staff">📜 Funcionários / Professores</option>
+                            <option value="other">🔮 Outros (Ordem, Ministério, etc.)</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <!-- Barra de Status da Pesquisa e Botão Limpar -->
+                <div class="mt-4 pt-4 border-t border-hogwarts-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                    <span id="results-counter">Consultando os arquivos do Ministério da Magia...</span>
+                    <button 
+                        id="clear-filters-btn" 
+                        onclick="resetFilters()"
+                        class="text-gold-antique hover:text-gold-light flex items-center gap-1 font-medium transition-colors">
+                        <i class="ph ph-arrows-counter-clockwise"></i>
+                        Limpar Filtros
+                    </button>
+                </div>
+            </div>
+
+            <!-- Estado de Carregamento (Spinner) -->
+            <div id="explorer-loading" class="hidden py-20 flex flex-col items-center justify-center text-center">
+                <div class="w-14 h-14 border-4 border-hogwarts-800 border-t-gold-antique rounded-full animate-spin mb-4"></div>
+                <p class="font-magic text-gold-antique text-sm tracking-wider animate-pulse">REVELANDO OS SEGREDOS DO MAPA DO MAROTO...</p>
+            </div>
+
+            <!-- Estado de Erro / Nenhum Resultado -->
+            <div id="explorer-error" class="hidden bg-hogwarts-900 border border-red-500/30 rounded-2xl p-10 text-center max-w-lg mx-auto my-8">
+                <i class="ph-duotone ph-scroll text-5xl text-gold-antique mb-3"></i>
+                <h3 class="text-lg font-bold text-white mb-1">Nenhum registro encontrado!</h3>
+                <p id="explorer-error-msg" class="text-sm text-slate-400 mb-5">Malfeito feito! Nenhum bruxo ou criatura corresponde aos filtros aplicados.</p>
+                <button 
+                    onclick="resetFilters()" 
+                    class="px-5 py-2.5 bg-gold-antique text-hogwarts-950 font-semibold text-sm rounded-xl hover:bg-gold-light transition-colors">
+                    Mostrar Todos os Registros
+                </button>
+            </div>
+
+            <!-- Grid de Cards de Personagens -->
+            <div id="characters-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Os cards serão injetados dinamicamente aqui via JavaScript -->
+            </div>
+
+            <!-- Controles de Paginação (Client-Side) -->
+            <div id="pagination-controls" class="hidden flex items-center justify-center gap-4 pt-6">
+                <button 
+                    id="prev-page-btn" 
+                    onclick="changePage(-1)"
+                    disabled
+                    class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-hogwarts-900 border border-hogwarts-800 text-sm font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed hover:border-gold-antique transition-colors">
+                    <i class="ph-bold ph-caret-left"></i>
+                    Anterior
+                </button>
+
+                <span id="page-indicator" class="text-sm font-medium text-slate-300 bg-hogwarts-900 px-4 py-2.5 rounded-xl border border-hogwarts-800">
+                    Página 1 de 1
+                </span>
+
+                <button 
+                    id="next-page-btn" 
+                    onclick="changePage(1)"
+                    class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-hogwarts-900 border border-hogwarts-800 text-sm font-semibold text-white disabled:opacity-40 disabled:cursor-not-allowed hover:border-gold-antique transition-colors">
+                    Próxima
+                    <i class="ph-bold ph-caret-right"></i>
+                </button>
+            </div>
+
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- ABA 2: QUIZ BRUXO                                       -->
+        <!-- ======================================================= -->
+        <section id="section-quiz" class="hidden max-w-2xl mx-auto">
+            
+            <!-- Placar do Quiz -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+                <div class="bg-hogwarts-900 border border-hogwarts-800 rounded-2xl p-4 text-center">
+                    <span class="block text-xs text-slate-400 uppercase tracking-wider">Pontos das Casas</span>
+                    <span id="quiz-score" class="font-magic text-2xl sm:text-3xl font-bold text-gold-antique">0</span>
+                </div>
+                <div class="bg-hogwarts-900 border border-hogwarts-800 rounded-2xl p-4 text-center">
+                    <span class="block text-xs text-slate-400 uppercase tracking-wider">Sequência ✨</span>
+                    <span id="quiz-streak" class="font-magic text-2xl sm:text-3xl font-bold text-amber-300">0</span>
+                </div>
+                <div class="bg-hogwarts-900 border border-hogwarts-800 rounded-2xl p-4 text-center">
+                    <span class="block text-xs text-slate-400 uppercase tracking-wider">Respondidas</span>
+                    <span id="quiz-total" class="font-magic text-2xl sm:text-3xl font-bold text-white">0</span>
+                </div>
+            </div>
+
+            <!-- Card Principal do Jogo -->
+            <div class="bg-hogwarts-900 border border-hogwarts-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+                
+                <!-- Loader interno do Quiz -->
+                <div id="quiz-loading" class="py-16 flex flex-col items-center justify-center text-center">
+                    <div class="w-12 h-12 border-4 border-hogwarts-800 border-t-gold-antique rounded-full animate-spin mb-4"></div>
+                    <p class="text-sm text-slate-400">Consultando a Penseira...</p>
+                </div>
+
+                <!-- Conteúdo da Pergunta -->
+                <div id="quiz-content" class="hidden space-y-6">
+                    
+                    <!-- Imagem do Personagem -->
+                    <div class="flex flex-col items-center">
+                        <div class="relative w-44 h-52 sm:w-48 sm:h-56 rounded-2xl overflow-hidden border-2 border-gold-antique/70 magic-shadow mb-4 bg-hogwarts-950">
+                            <img 
+                                id="quiz-image" 
+                                src="" 
+                                alt="Personagem Misterioso" 
+                                class="w-full h-full object-cover object-top"
+                            >
+                        </div>
+                        <span id="quiz-category-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-gold-antique/15 text-gold-antique border border-gold-antique/30">
+                            Desafio N.O.M.s
+                        </span>
+                    </div>
+
+                    <!-- Enunciado da Pergunta -->
+                    <h2 id="quiz-question" class="text-lg sm:text-xl font-bold text-center text-white">
+                        Quem é este personagem?
+                    </h2>
+
+                    <!-- Opções de Resposta (4 botões) -->
+                    <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Botões gerados via JS -->
+                    </div>
+
+                    <!-- Feedback e Botão Próxima Pergunta -->
+                    <div id="quiz-feedback-area" class="hidden pt-4 border-t border-hogwarts-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <p id="quiz-feedback-text" class="text-sm font-semibold text-center sm:text-left"></p>
+                        <button 
+                            onclick="loadNewQuizQuestion()" 
+                            class="w-full sm:w-auto px-6 py-3 bg-gold-antique text-hogwarts-950 font-bold text-sm rounded-xl hover:bg-gold-light transition-colors flex items-center justify-center gap-2 shadow-lg">
+                            <span>Próxima Pergunta</span>
+                            <i class="ph-bold ph-arrow-right"></i>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ================= MODAL DE DETALHES DO PERSONAGEM ================= -->
+    <div id="character-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event)">
+        <div class="bg-hogwarts-900 border border-hogwarts-800 rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-modal relative">
+            
+            <!-- Botão Fechar Modal -->
+            <button 
+                onclick="closeModal()" 
+                aria-label="Fechar detalhes"
+                class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-hogwarts-950/80 text-white hover:bg-red-600 transition-colors flex items-center justify-center">
+                <i class="ph-bold ph-x text-lg"></i>
+            </button>
+
+            <!-- Cabeçalho com Imagem ou Avatar -->
+            <div class="relative h-64 sm:h-72 w-full bg-hogwarts-950 flex items-center justify-center overflow-hidden">
+                <img id="modal-image" src="" alt="" class="w-full h-full object-cover object-top hidden">
+                
+                <!-- Avatar estilizado exibido quando o personagem não tem foto na API -->
+                <div id="modal-fallback-avatar" class="hidden flex-col items-center justify-center text-gold-antique/60">
+                    <i class="ph-duotone ph-hat-wizard text-7xl mb-2"></i>
+                    <span class="text-xs font-magic tracking-widest uppercase">Retrato Não Disponível</span>
+                </div>
+
+                <div class="absolute inset-0 bg-gradient-to-t from-hogwarts-900 via-hogwarts-900/50 to-transparent"></div>
+                
+                <div class="absolute bottom-4 left-6 right-6">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span id="modal-house-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border">
+                            <!-- Casa preenchida via JS -->
+                        </span>
+                        <span id="modal-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border">
+                            <!-- Status preenchido via JS -->
+                        </span>
+                    </div>
+                    <h2 id="modal-name" class="font-magic text-2xl sm:text-3xl font-extrabold text-white leading-tight">Nome do Bruxo</h2>
+                    <p id="modal-alt-names" class="text-xs text-slate-300 mt-1 italic hidden"></p>
+                </div>
+            </div>
+
+            <!-- Corpo de Informações Detalhadas -->
+            <div class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    <div class="bg-hogwarts-950 p-3.5 rounded-xl border border-hogwarts-800">
+                        <span class="block text-xs text-slate-400 mb-0.5">Espécie & Gênero</span>
+                        <span id="modal-species-gender" class="font-semibold text-white">-</span>
+                    </div>
+                    <div class="bg-hogwarts-950 p-3.5 rounded-xl border border-hogwarts-800">
+                        <span class="block text-xs text-slate-400 mb-0.5">Ancestralidade (Sangue)</span>
+                        <span id="modal-ancestry" class="font-semibold text-gold-antique">-</span>
+                    </div>
+                    <div class="bg-hogwarts-950 p-3.5 rounded-xl border border-hogwarts-800">
+                        <span class="block text-xs text-slate-400 mb-0.5">Patrono</span>
+                        <span id="modal-patronus" class="font-semibold text-sky-300">-</span>
+                    </div>
+                    <div class="bg-hogwarts-950 p-3.5 rounded-xl border border-hogwarts-800">
+                        <span class="block text-xs text-slate-400 mb-0.5">Nascimento</span>
+                        <span id="modal-birth" class="font-semibold text-white">-</span>
+                    </div>
+                    <div class="bg-hogwarts-950 p-3.5 rounded-xl border border-hogwarts-800 col-span-2">
+                        <span class="block text-xs text-slate-400 mb-0.5">Varinha (Madeira, Núcleo e Comprimento)</span>
+                        <span id="modal-wand" class="font-semibold text-amber-200">-</span>
+                    </div>
+                </div>
+
+                <!-- Ator / Atriz -->
+                <div class="bg-gold-antique/10 border border-gold-antique/30 rounded-xl p-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <i class="ph-duotone ph-film-slate text-2xl text-gold-antique"></i>
+                        <span class="text-sm font-medium text-slate-200">Interpretado(a) por</span>
+                    </div>
+                    <span id="modal-actor" class="font-bold text-sm text-gold-light text-right">-</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ================= RODAPÉ ================= -->
+    <footer class="border-t border-hogwarts-800 py-6 text-center text-xs text-slate-500">
+        <p>Desenvolvido com JavaScript Vanilla, Tailwind CSS e <a href="https://hp-api.onrender.com/" target="_blank" class="text-gold-antique hover:underline">HP-API (Harry Potter API)</a>.</p>
+    </footer>
+
+    <!-- ================= LÓGICA JAVASCRIPT MODULAR ================= -->
+    <script>
+        /**
+         * CONFIGURAÇÃO GLOBAL E ESTADO DA APLICAÇÃO
+         * A HP-API retorna um array JSON contendo todos os personagens cadastrados em uma única chamada GET.
+         * Incluímos URLs de fallback e dados locais de contingência caso o servidor gratuito do Render
+         * esteja hibernando ou bloqueado por rede/CORS no ambiente de preview.
+         */
+        const API_ENDPOINTS = [
+            'https://hp-api.onrender.com/api/characters',
+            'https://raw.githubusercontent.com/KostaSav/hp-api/master/data/characters.json'
+        ];
+        const ITEMS_PER_PAGE = 12; // Quantidade de cards exibidos por página no Explorador
+
+        // Dados de contingência (fallback offline) caso nenhuma API externa responda
+        const FALLBACK_CHARACTERS = [
+            { name: 'Harry Potter', alternate_names: ['The Boy Who Lived', 'The Chosen One'], species: 'human', gender: 'male', house: 'Gryffindor', dateOfBirth: '31-07-1980', ancestry: 'half-blood', wand: { wood: 'holly', core: 'phoenix feather', length: 11 }, patronus: 'stag', hogwartsStudent: true, hogwartsStaff: false, actor: 'Daniel Radcliffe', alive: true, image: 'https://ik.imagekit.io/hpapi/harry.jpg' },
+            { name: 'Hermione Granger', alternate_names: ['Hermy'], species: 'human', gender: 'female', house: 'Gryffindor', dateOfBirth: '19-09-1979', ancestry: 'muggleborn', wand: { wood: 'vine', core: 'dragon heartstring', length: 10.75 }, patronus: 'otter', hogwartsStudent: true, hogwartsStaff: false, actor: 'Emma Watson', alive: true, image: 'https://ik.imagekit.io/hpapi/hermione.jpeg' },
+            { name: 'Ron Weasley', alternate_names: ['Dragomir Despard'], species: 'human', gender: 'male', house: 'Gryffindor', dateOfBirth: '01-03-1980', ancestry: 'pure-blood', wand: { wood: 'willow', core: 'unicorn tail hair', length: 14 }, patronus: 'Jack Russell terrier', hogwartsStudent: true, hogwartsStaff: false, actor: 'Rupert Grint', alive: true, image: 'https://ik.imagekit.io/hpapi/ron.jpg' },
+            { name: 'Draco Malfoy', alternate_names: [], species: 'human', gender: 'male', house: 'Slytherin', dateOfBirth: '05-06-1980', ancestry: 'pure-blood', wand: { wood: 'hawthorn', core: 'unicorn tail hair', length: 10 }, patronus: '', hogwartsStudent: true, hogwartsStaff: false, actor: 'Tom Felton', alive: true, image: 'https://ik.imagekit.io/hpapi/draco.jpg' },
+            { name: 'Minerva McGonagall', alternate_names: [], species: 'human', gender: 'female', house: 'Gryffindor', dateOfBirth: '04-10-1925', ancestry: 'half-blood', wand: { wood: 'fir', core: 'dragon heartstring', length: 9.5 }, patronus: 'tabby cat', hogwartsStudent: false, hogwartsStaff: true, actor: 'Dame Maggie Smith', alive: true, image: 'https://ik.imagekit.io/hpapi/mcgonagall.jpg' },
+            { name: 'Severus Snape', alternate_names: ['Half-Blood Prince'], species: 'human', gender: 'male', house: 'Slytherin', dateOfBirth: '09-01-1960', ancestry: 'half-blood', wand: { wood: '', core: '', length: null }, patronus: 'doe', hogwartsStudent: false, hogwartsStaff: true, actor: 'Alan Rickman', alive: false, image: 'https://ik.imagekit.io/hpapi/snape.jpg' },
+            { name: 'Rubeus Hagrid', alternate_names: ['Hagrid'], species: 'half-giant', gender: 'male', house: 'Gryffindor', dateOfBirth: '06-12-1928', ancestry: 'half-blood', wand: { wood: 'oak', core: '', length: 16 }, patronus: '', hogwartsStudent: false, hogwartsStaff: true, actor: 'Robbie Coltrane', alive: true, image: 'https://ik.imagekit.io/hpapi/hagrid.png' },
+            { name: 'Luna Lovegood', alternate_names: ['Loony Lovegood'], species: 'human', gender: 'female', house: 'Ravenclaw', dateOfBirth: '13-02-1981', ancestry: '', wand: { wood: '', core: '', length: null }, patronus: 'hare', hogwartsStudent: true, hogwartsStaff: false, actor: 'Evanna Lynch', alive: true, image: 'https://ik.imagekit.io/hpapi/luna.jpg' },
+            { name: 'Cedric Diggory', alternate_names: [], species: 'human', gender: 'male', house: 'Hufflepuff', dateOfBirth: '', ancestry: 'pure-blood', wand: { wood: 'ash', core: 'unicorn hair', length: 12.25 }, patronus: '', hogwartsStudent: true, hogwartsStaff: false, actor: 'Robert Pattinson', alive: false, image: 'https://ik.imagekit.io/hpapi/cedric.png' },
+            { name: 'Sirius Black', alternate_names: ['Padfoot', 'Snuffles'], species: 'human', gender: 'male', house: 'Gryffindor', dateOfBirth: '03-11-1959', ancestry: 'pure-blood', wand: { wood: '', core: '', length: null }, patronus: '', hogwartsStudent: false, hogwartsStaff: false, actor: 'Gary Oldman', alive: false, image: 'https://ik.imagekit.io/hpapi/sirius.JPG' },
+            { name: 'Lord Voldemort', alternate_names: ['Tom Marvolo Riddle', 'He-Who-Must-Not-Be-Named'], species: 'human', gender: 'male', house: 'Slytherin', dateOfBirth: '31-12-1926', ancestry: 'half-blood', wand: { wood: 'yew', core: 'phoenix feather', length: 13.5 }, patronus: '', hogwartsStudent: false, hogwartsStaff: false, actor: 'Ralph Fiennes', alive: false, image: 'https://ik.imagekit.io/hpapi/voldemort.jpg' },
+            { name: 'Bellatrix Lestrange', alternate_names: ['Bella'], species: 'human', gender: 'female', house: 'Slytherin', dateOfBirth: '', ancestry: 'pure-blood', wand: { wood: 'walnut', core: 'dragon heartstring', length: 12.75 }, patronus: '', hogwartsStudent: false, hogwartsStaff: false, actor: 'Helena Bonham Carter', alive: false, image: 'https://ik.imagekit.io/hpapi/bellatrix.jpg' }
+        ];
+
+        const state = {
+            allCharacters: [],       // Lista completa vinda da HP-API
+            filteredCharacters: [],  // Lista filtrada pelos inputs do usuário
+            currentPage: 1,
+            totalPages: 1,
+            filters: {
+                search: '',
+                house: '',
+                role: ''
+            },
+            quiz: {
+                poolWithImages: [],  // Apenas personagens com foto válida (image !== "")
+                score: 0,
+                streak: 0,
+                total: 0,
+                currentCorrectAnswer: '',
+                answered: false
+            }
+        };
+
+        /**
+         * DICIONÁRIOS DE TRADUÇÃO E ESTILIZAÇÃO DAS CASAS DE HOGWARTS
+         */
+        const getHouseStyle = (house) => {
+            const houses = {
+                'Gryffindor': {
+                    label: 'Grifinória',
+                    badge: 'bg-red-900/50 text-red-300 border-red-500/40',
+                    dot: 'bg-red-500'
+                },
+                'Slytherin': {
+                    label: 'Sonserina',
+                    badge: 'bg-emerald-900/50 text-emerald-300 border-emerald-500/40',
+                    dot: 'bg-emerald-500'
+                },
+                'Ravenclaw': {
+                    label: 'Corvinal',
+                    badge: 'bg-blue-900/50 text-blue-300 border-blue-500/40',
+                    dot: 'bg-blue-400'
+                },
+                'Hufflepuff': {
+                    label: 'Lufa-Lufa',
+                    badge: 'bg-amber-900/50 text-amber-300 border-amber-400/40',
+                    dot: 'bg-amber-400'
+                }
+            };
+            return houses[house] || {
+                label: 'Sem Casa',
+                badge: 'bg-slate-800/80 text-slate-300 border-slate-600/40',
+                dot: 'bg-slate-400'
+            };
+        };
+
+        const translateSpecies = (species) => {
+            const map = {
+                'human': 'Humano(a)',
+                'half-giant': 'Meio-Gigante',
+                'werewolf': 'Lobisomem',
+                'cat': 'Gato',
+                'goblin': 'Duende',
+                'owl': 'Coruja',
+                'ghost': 'Fantasma',
+                'poltergeist': 'Poltergeist',
+                'three-headed dog': 'Cão de Três Cabeças',
+                'dragon': 'Dragão',
+                'centaur': 'Centauro',
+                'house-elf': 'Elfo Doméstico',
+                'acromantula': 'Acromântula',
+                'hippogriff': 'Hipogrifo',
+                'giant': 'Gigante',
+                'vampire': 'Vampiro',
+                'half-human': 'Meio-Humano'
+            };
+            return map[species?.toLowerCase()] || (species ? species : 'Desconhecida');
+        };
+
+        const translateAncestry = (ancestry) => {
+            const map = {
+                'half-blood': 'Mestiço (Half-blood)',
+                'muggleborn': 'Nascido Trouxa',
+                'pure-blood': 'Puro-Sangue',
+                'squib': 'Aborto (Squib)',
+                'muggle': 'Trouxa',
+                'half-veela': 'Meio-Veela',
+                'quarter-veela': 'Um Quarto Veela'
+            };
+            return map[ancestry?.toLowerCase()] || 'Desconhecida';
+        };
+
+        const translateGender = (gender) => {
+            if (gender === 'male') return 'Masculino';
+            if (gender === 'female') return 'Feminino';
+            return 'Desconhecido';
+        };
+
+        /**
+         * CONTROLE DE NAVEGAÇÃO ENTRE ABAS (Explorador vs Quiz)
+         */
+        function switchTab(tabName) {
+            const explorerSection = document.getElementById('section-explorer');
+            const quizSection = document.getElementById('section-quiz');
+            const explorerBtn = document.getElementById('tab-explorer-btn');
+            const quizBtn = document.getElementById('tab-quiz-btn');
+
+            if (tabName === 'explorer') {
+                explorerSection.classList.remove('hidden');
+                quizSection.classList.add('hidden');
+                
+                explorerBtn.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-gold-antique text-hogwarts-950 shadow-md';
+                quizBtn.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-300 hover:text-white';
+            } else {
+                explorerSection.classList.add('hidden');
+                quizSection.classList.remove('hidden');
+
+                quizBtn.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all bg-gold-antique text-hogwarts-950 shadow-md';
+                explorerBtn.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition-all text-slate-300 hover:text-white';
+
+                // Inicia o quiz automaticamente se ainda não houver pergunta carregada
+                if (state.quiz.currentCorrectAnswer === '' && state.quiz.poolWithImages.length > 0) {
+                    loadNewQuizQuestion();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * MÓDULO 1: CONSUMO INICIAL DA HP-API (COM FALLBACK RESILIENTE)
+         * ============================================================================
+         */
+        async function initializeHogwartsData() {
+            const loader = document.getElementById('explorer-loading');
+            const errorBox = document.getElementById('explorer-error');
+
+            loader.classList.remove('hidden');
+            errorBox.classList.add('hidden');
+
+            let data = null;
+
+            // Tenta buscar nos endpoints configurados (API principal -> Mirror JSON no GitHub)
+            for (const url of API_ENDPOINTS) {
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 8000); // Timeout de 8s
+
+                    const response = await fetch(url, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+
+                    if (response.ok) {
+                        data = await response.json();
+                        break; // Interrompe o loop assim que uma fonte responder com sucesso
+                    }
+                } catch (err) {
+                    console.warn(`Endpoint indisponível (${url}):`, err.message);
+                }
+            }
+
+            // Se ambos os endpoints externos falharem (ex: servidor hibernando ou bloqueio de rede),
+            // utiliza o conjunto local de contingência para manter a aplicação 100% funcional
+            if (!data || !Array.isArray(data) || data.length === 0) {
+                console.info('Carregando arquivos locais de contingência de Hogwarts.');
+                data = FALLBACK_CHARACTERS;
+            }
+
+            // Armazena todos os personagens e separa os que têm foto para o Quiz
+            state.allCharacters = data;
+            state.quiz.poolWithImages = data.filter(char => char.image && char.image.trim() !== '');
+
+            // Aplica os filtros iniciais (nenhum) e renderiza a primeira página
+            applyFiltersAndRender();
+            loader.classList.add('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * MÓDULO 2: FILTRAGEM E PAGINAÇÃO CLIENT-SIDE (Explorador)
+         * ============================================================================
+         */
+        function applyFiltersAndRender() {
+            const searchTerm = state.filters.search.toLowerCase();
+            const houseFilter = state.filters.house;
+            const roleFilter = state.filters.role;
+
+            // Filtra o array completo de acordo com os critérios selecionados
+            state.filteredCharacters = state.allCharacters.filter(char => {
+                // 1. Filtro por texto (busca tanto no nome do personagem quanto no nome do ator)
+                const matchesName = char.name.toLowerCase().includes(searchTerm);
+                const matchesActor = (char.actor || '').toLowerCase().includes(searchTerm);
+                const matchesSearch = !searchTerm || matchesName || matchesActor;
+
+                // 2. Filtro por Casa de Hogwarts
+                let matchesHouse = true;
+                if (houseFilter === 'none') {
+                    matchesHouse = !char.house || char.house === '';
+                } else if (houseFilter !== '') {
+                    matchesHouse = char.house === houseFilter;
+                }
+
+                // 3. Filtro por Papel/Vínculo em Hogwarts
+                let matchesRole = true;
+                if (roleFilter === 'student') {
+                    matchesRole = char.hogwartsStudent === true;
+                } else if (roleFilter === 'staff') {
+                    matchesRole = char.hogwartsStaff === true;
+                } else if (roleFilter === 'other') {
+                    matchesRole = !char.hogwartsStudent && !char.hogwartsStaff;
+                }
+
+                return matchesSearch && matchesHouse && matchesRole;
+            });
+
+            // Recalcula o total de páginas com base nos resultados filtrados
+            state.totalPages = Math.max(1, Math.ceil(state.filteredCharacters.length / ITEMS_PER_PAGE));
+            if (state.currentPage > state.totalPages) {
+                state.currentPage = 1;
+            }
+
+            renderCurrentPage();
+        }
+
+        /**
+         * Fatia o array filtrado (slice) para exibir apenas os 12 itens da página atual
+         */
+        function renderCurrentPage() {
+            const grid = document.getElementById('characters-grid');
+            const errorBox = document.getElementById('explorer-error');
+            const pagination = document.getElementById('pagination-controls');
+            const counter = document.getElementById('results-counter');
+
+            if (state.filteredCharacters.length === 0) {
+                grid.innerHTML = '';
+                pagination.classList.add('hidden');
+                document.getElementById('explorer-error-msg').textContent = 'Nenhum bruxo ou criatura corresponde aos filtros aplicados.';
+                errorBox.classList.remove('hidden');
+                counter.textContent = '0 registros encontrados';
+                return;
+            }
+
+            errorBox.classList.add('hidden');
+
+            // Cálculo dos índices de início e fim para a página atual
+            const startIndex = (state.currentPage - 1) * ITEMS_PER_PAGE;
+            const endIndex = startIndex + ITEMS_PER_PAGE;
+            const pageItems = state.filteredCharacters.slice(startIndex, endIndex);
+
+            grid.innerHTML = pageItems.map((char, idx) => {
+                const houseInfo = getHouseStyle(char.house);
+                const speciesTranslated = translateSpecies(char.species);
+                const isAlive = char.alive;
+                const globalFilteredIndex = startIndex + idx; // Índice exato dentro de state.filteredCharacters
+
+                // Verifica se o personagem possui foto na API; caso contrário, renderiza um avatar temático
+                const imageContent = char.image && char.image.trim() !== ''
+                    ? `<img 
+                            src="${char.image}" 
+                            alt="${char.name}" 
+                            loading="lazy"
+                            onerror="this.parentElement.innerHTML='<div class=\\'w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-hogwarts-800 to-hogwarts-950 text-gold-antique/50\\'><i class=\\'ph-duotone ph-hat-wizard text-6xl mb-2\\'></i><span class=\\'text-[11px] font-magic tracking-widest uppercase\\'>Sem Retrato</span></div>'"
+                            class="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                       >`
+                    : `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-hogwarts-800 to-hogwarts-950 text-gold-antique/50 group-hover:text-gold-antique/80 transition-colors">
+                            <i class="ph-duotone ph-hat-wizard text-6xl mb-2"></i>
+                            <span class="text-[11px] font-magic tracking-widest uppercase">Sem Retrato</span>
+                       </div>`;
+
+                return `
+                    <article 
+                        onclick="openCharacterModal(${globalFilteredIndex})"
+                        class="group bg-hogwarts-900 border border-hogwarts-800 rounded-2xl overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1.5 magic-shadow-hover flex flex-col">
+                        
+                        <!-- Imagem ou Avatar do Personagem -->
+                        <div class="relative aspect-[4/5] overflow-hidden bg-hogwarts-950">
+                            ${imageContent}
+                            
+                            <!-- Badge da Casa de Hogwarts -->
+                            <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border backdrop-blur-md ${houseInfo.badge}">
+                                <span class="w-2 h-2 rounded-full ${houseInfo.dot}"></span>
+                                ${houseInfo.label}
+                            </span>
+                        </div>
+
+                        <!-- Informações do Card -->
+                        <div class="p-4 flex-grow flex flex-col justify-between space-y-3">
+                            <div>
+                                <h3 class="font-magic font-bold text-base sm:text-lg text-white group-hover:text-gold-antique transition-colors line-clamp-1" title="${char.name}">
+                                    ${char.name}
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-0.5">${speciesTranslated}</p>
+                            </div>
+
+                            <div class="pt-2.5 border-t border-hogwarts-800/80 flex items-center justify-between text-xs">
+                                <span class="inline-flex items-center gap-1.5 font-medium ${isAlive ? 'text-emerald-400' : 'text-red-400'}">
+                                    <span class="w-2 h-2 rounded-full ${isAlive ? 'bg-emerald-400' : 'bg-red-400'}"></span>
+                                    ${isAlive ? 'Vivo(a)' : 'Falecido(a)'}
+                                </span>
+                                <span class="text-gold-antique/80 group-hover:text-gold-antique font-medium flex items-center gap-1">
+                                    Detalhes <i class="ph-bold ph-arrow-right"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // Atualiza controles de paginação e contador
+            pagination.classList.remove('hidden');
+            document.getElementById('prev-page-btn').disabled = state.currentPage <= 1;
+            document.getElementById('next-page-btn').disabled = state.currentPage >= state.totalPages;
+            document.getElementById('page-indicator').textContent = `Página ${state.currentPage} de ${state.totalPages}`;
+            counter.innerHTML = `Exibindo <strong class="text-white">${state.filteredCharacters.length}</strong> registros encontrados no Mundo Bruxo`;
+        }
+
+        function changePage(delta) {
+            const newPage = state.currentPage + delta;
+            if (newPage >= 1 && newPage <= state.totalPages) {
+                state.currentPage = newPage;
+                renderCurrentPage();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        /**
+         * Eventos de Busca (com Debounce para otimizar a digitação) e Filtros
+         */
+        let debounceTimer;
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                state.filters.search = e.target.value.trim();
+                state.currentPage = 1;
+                applyFiltersAndRender();
+            }, 300); // Aguarda 300ms após o usuário parar de digitar
+        });
+
+        document.getElementById('house-filter').addEventListener('change', (e) => {
+            state.filters.house = e.target.value;
+            state.currentPage = 1;
+            applyFiltersAndRender();
+        });
+
+        document.getElementById('role-filter').addEventListener('change', (e) => {
+            state.filters.role = e.target.value;
+            state.currentPage = 1;
+            applyFiltersAndRender();
+        });
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('house-filter').value = '';
+            document.getElementById('role-filter').value = '';
+            state.filters.search = '';
+            state.filters.house = '';
+            state.filters.role = '';
+            state.currentPage = 1;
+            applyFiltersAndRender();
+        }
+
+        /**
+         * ============================================================================
+         * MÓDULO 3: MODAL DE DETALHES DO PERSONAGEM
+         * ============================================================================
+         */
+        function openCharacterModal(filteredIndex) {
+            const char = state.filteredCharacters[filteredIndex];
+            if (!char) return;
+
+            const houseInfo = getHouseStyle(char.house);
+            const modalImg = document.getElementById('modal-image');
+            const fallbackAvatar = document.getElementById('modal-fallback-avatar');
+
+            // Configura imagem ou fallback estilizado no cabeçalho do modal
+            if (char.image && char.image.trim() !== '') {
+                modalImg.src = char.image;
+                modalImg.classList.remove('hidden');
+                fallbackAvatar.classList.add('hidden');
+                fallbackAvatar.classList.remove('flex');
+            } else {
+                modalImg.classList.add('hidden');
+                fallbackAvatar.classList.remove('hidden');
+                fallbackAvatar.classList.add('flex');
+            }
+
+            // Nome e Nomes Alternativos
+            document.getElementById('modal-name').textContent = char.name;
+            const altNamesEl = document.getElementById('modal-alt-names');
+            if (char.alternate_names && char.alternate_names.length > 0) {
+                altNamesEl.textContent = `Também conhecido(a) como: ${char.alternate_names.join(', ')}`;
+                altNamesEl.classList.remove('hidden');
+            } else {
+                altNamesEl.classList.add('hidden');
+            }
+
+            // Badges de Casa e Status
+            const houseBadge = document.getElementById('modal-house-badge');
+            houseBadge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${houseInfo.badge}`;
+            houseBadge.innerHTML = `<span class="w-2 h-2 rounded-full ${houseInfo.dot}"></span> ${houseInfo.label}`;
+
+            const statusBadge = document.getElementById('modal-status-badge');
+            if (char.alive) {
+                statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Vivo(a)`;
+            } else {
+                statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border bg-red-500/20 text-red-300 border-red-500/40';
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400"></span> Falecido(a)`;
+            }
+
+            // Detalhes técnicos do personagem
+            document.getElementById('modal-species-gender').textContent = `${translateSpecies(char.species)} • ${translateGender(char.gender)}`;
+            document.getElementById('modal-ancestry').textContent = translateAncestry(char.ancestry);
+            document.getElementById('modal-patronus').textContent = char.patronus ? capitalizeFirst(char.patronus) : 'Não revelado';
+            document.getElementById('modal-birth').textContent = char.dateOfBirth || 'Desconhecida';
+
+            // Formatação dos dados da Varinha (wand)
+            const wandParts = [];
+            if (char.wand?.wood) wandParts.push(`Madeira de ${char.wand.wood}`);
+            if (char.wand?.core) wandParts.push(`núcleo de ${char.wand.core}`);
+            if (char.wand?.length) wandParts.push(`${char.wand.length} polegadas`);
+            document.getElementById('modal-wand').textContent = wandParts.length > 0 ? wandParts.join(', ') : 'Varinha desconhecida ou não possui';
+
+            // Ator / Atriz
+            document.getElementById('modal-actor').textContent = char.actor || 'Não informado';
+
+            document.getElementById('character-modal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            document.getElementById('character-modal').classList.add('hidden');
+            document.body.style.overflow = '';
+        }
+
+        function closeModalOnBackdrop(event) {
+            if (event.target.id === 'character-modal') {
+                closeModal();
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        /**
+         * ============================================================================
+         * MÓDULO 4: MINI-GAME QUIZ BRUXO
+         * ============================================================================
+         */
+        function loadNewQuizQuestion() {
+            const loader = document.getElementById('quiz-loading');
+            const content = document.getElementById('quiz-content');
+            const feedbackArea = document.getElementById('quiz-feedback-area');
+
+            const pool = state.quiz.poolWithImages;
+            if (pool.length < 4) return;
+
+            loader.classList.remove('hidden');
+            content.classList.add('hidden');
+            feedbackArea.classList.add('hidden');
+            state.quiz.answered = false;
+
+            // Sorteia 4 índices únicos dentro do pool de personagens com foto válida
+            const selectedIndices = new Set();
+            while (selectedIndices.size < 4) {
+                const randomIndex = Math.floor(Math.random() * pool.length);
+                selectedIndices.add(randomIndex);
+            }
+
+            const fourCharacters = Array.from(selectedIndices).map(idx => pool[idx]);
+            const targetChar = fourCharacters[0]; // Personagem alvo da pergunta
+
+            // Configura a pergunta "Quem é este personagem?" com os 4 nomes sorteados
+            const correctAnswer = targetChar.name;
+            const options = shuffleArray(fourCharacters.map(c => c.name));
+            state.quiz.currentCorrectAnswer = correctAnswer;
+
+            // Atualiza a interface do Quiz
+            document.getElementById('quiz-image').src = targetChar.image;
+            document.getElementById('quiz-category-badge').textContent = targetChar.house 
+                ? `Casa: ${getHouseStyle(targetChar.house).label}` 
+                : 'Identificação Bruxa';
+            document.getElementById('quiz-question').textContent = 'Quem é este personagem?';
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = options.map(opt => `
+                <button 
+                    onclick="handleQuizAnswer(this, '${opt.replace(/'/g, "\\'")}')"
+                    class="quiz-option-btn w-full p-4 rounded-xl bg-hogwarts-950 border border-hogwarts-800 text-left font-medium text-sm text-slate-200 hover:border-gold-antique hover:bg-hogwarts-800/60 transition-all flex items-center justify-between">
+                    <span>${opt}</span>
+                    <i class="ph text-lg opacity-0 status-icon"></i>
+                </button>
+            `).join('');
+
+            // Pequeno delay visual para transição suave
+            setTimeout(() => {
+                loader.classList.add('hidden');
+                content.classList.remove('hidden');
+            }, 150);
+        }
+
+        /**
+         * Verifica a resposta selecionada pelo jogador e atualiza o placar
+         */
+        function handleQuizAnswer(selectedBtn, chosenOption) {
+            if (state.quiz.answered) return;
+            state.quiz.answered = true;
+            state.quiz.total += 1;
+
+            const isCorrect = chosenOption === state.quiz.currentCorrectAnswer;
+            const allButtons = document.querySelectorAll('.quiz-option-btn');
+            const feedbackText = document.getElementById('quiz-feedback-text');
+
+            if (isCorrect) {
+                state.quiz.score += 10;
+                state.quiz.streak += 1;
+                feedbackText.innerHTML = `<span class="text-emerald-400">10 pontos para sua casa! Resposta correta (+10 pts)</span>`;
+            } else {
+                state.quiz.streak = 0;
+                feedbackText.innerHTML = `<span class="text-red-400">Errado! Este personagem é <strong class="text-white">${state.quiz.currentCorrectAnswer}</strong></span>`;
+            }
+
+            // Destaca visualmente a resposta correta em verde e a errada em vermelho
+            allButtons.forEach(btn => {
+                btn.disabled = true;
+                const btnText = btn.querySelector('span').textContent;
+                const icon = btn.querySelector('.status-icon');
+
+                if (btnText === state.quiz.currentCorrectAnswer) {
+                    btn.className = 'quiz-option-btn w-full p-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-500 text-left font-bold text-sm text-emerald-300 flex items-center justify-between';
+                    icon.classList.add('ph-check-circle', 'opacity-100', 'text-emerald-400');
+                } else if (btn === selectedBtn && !isCorrect) {
+                    btn.className = 'quiz-option-btn w-full p-4 rounded-xl bg-red-500/20 border-2 border-red-500 text-left font-bold text-sm text-red-300 flex items-center justify-between';
+                    icon.classList.add('ph-x-circle', 'opacity-100', 'text-red-400');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            // Atualiza placar no topo
+            document.getElementById('quiz-score').textContent = state.quiz.score;
+            document.getElementById('quiz-streak').textContent = state.quiz.streak;
+            document.getElementById('quiz-total').textContent = state.quiz.total;
+
+            document.getElementById('quiz-feedback-area').classList.remove('hidden');
+        }
+
+        /**
+         * Funções utilitárias
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function capitalizeFirst(str) {
+            if (!str) return '';
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        // Inicializa a aplicação assim que o DOM estiver carregado
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeHogwartsData();
+        });
+    </script>
+</body>
+</html>
